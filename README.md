@@ -1,113 +1,37 @@
+# Stydis Dashboard Preview
 
-# Discord OwO Selfbot
+Mở Stydis để xem dashboard, thử cài đặt và quan sát log trực tiếp của một phiên mô phỏng. Preview dùng dữ liệu giả và chỉ lắng nghe trên máy đang chạy ứng dụng. Bạn có thể thử ngay mà không cần tài khoản Discord hay tệp cấu hình cá nhân.
 
-An Advanced OwO Selfbot Helps You To Earn Cowoncy Automatically!
-#### THIS PROJECT HASN'T RECEIVED ANY UPDATES AND BUG FIXING FOR A LONG TIME PLEASE CONSIDER USING ANOTHER PROGRAM
-* ### [Download Lastest Release](https://github.com/ahihiyou20/discord-selfbot-owo-bot/tags)
-[![GitHub issues](https://img.shields.io/github/issues/ahihiyou20/discord-selfbot-owo-bot?label=Open%20%C4%B0ssues)](https://github.com/ahihiyou20/discord-selfbot-owo-bot/issues)
-[![GitHub forks](https://img.shields.io/github/forks/ahihiyou20/discord-selfbot-owo-bot)](https://github.com/ahihiyou20/discord-selfbot-owo-bot/network)
-[![GitHub stars](https://img.shields.io/github/stars/ahihiyou20/discord-selfbot-owo-bot)](https://github.com/ahihiyou20/discord-selfbot-owo-bot/stargazers)
+## Chạy trên Windows
 
+Dùng Python 3.13 và mở PowerShell trong thư mục repo.
 
-
-## WARNING
-
-#### This Project Is For Education Purpose! Selfbot are against Discord's ToS and against OwO's Rules! Use It At Your Own Risk!
-
-
-## Authors
-
-- [@ahihiyou20](https://www.github.com/ahihiyou20)
-
-
-## Features
-
-- Automatically Stop If Captcha Is Asked And Sent Through Discord Webhook
-- Automatically Use Gems
-- Automatically Send Random Quotes To Increase EXP
-- Automatically Change Channel
-- Automatically Pray
-- Automatically Stop After A Period Time
-- Automatically Send Hunt And Battle
-- Automatically Sell Animals For Cowoncy
-- Automatically Claim Daily
-- Automatically Solve Captcha (Beta)
-- Cross platform (Windows, Linux, ...)
-- And MORE...!
-## Installation
-
-Install discord-selfbot-owo-bot with Python and Github
-
-Clone The Project
-
-```bash
-  git clone https://github.com/ahihiyou20/discord-selfbot-owo-bot.git
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe preview_dashboard.py
 ```
 
-Go To The Project Directory
+Dashboard mở ở [127.0.0.1:7270](http://127.0.0.1:7270). Nếu cổng đang bận, chạy với `--port 8080`. Thêm `--no-browser` để tự mở địa chỉ trong trình duyệt. Nhấn Ctrl+C trong PowerShell để dừng.
 
-```bash
-  cd discord-selfbot-owo-bot/source
+- **Overview & Console** hiển thị trạng thái phiên, số liệu mẫu, bộ lọc và luồng log trực tiếp.
+- **Settings** cho phép thử sửa, lưu và khôi phục mặc định. Giá trị được giữ trong bộ nhớ đến khi dừng preview. Các cài đặt mẫu phục vụ thử giao diện, còn trạng thái phiên và log vẫn chạy theo kịch bản mô phỏng.
+
+## Đọc mã theo luồng
+
+1. [preview_dashboard.py](preview_dashboard.py) tạo dữ liệu giả, cập nhật phiên mẫu và khởi chạy web server.
+2. [web/bot_state.py](web/bot_state.py) giữ snapshot trạng thái và bộ đệm log.
+3. [web/server.py](web/server.py) công bố trạng thái, cài đặt và luồng log qua Flask.
+4. [data/config.py](data/config.py) mô tả các trường cài đặt và xác thực đầu vào. Preview chỉ giữ giá trị đã thử trong bộ nhớ.
+
+## Kiểm thử
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Install Dependencies
+Bộ test dùng Flask test client để kiểm tra trang, API, tài nguyên tĩnh, luồng log và thao tác cài đặt, không yêu cầu đăng nhập dịch vụ ngoài.
 
-```bash
-  python -m pip install -r requirements.txt
-```
+## Nguồn và giấy phép
 
-Start Your Own Selfbot
-
-```bash
-  python main.py
-```
-
-Or
-
-```bash
- cd discord-selfbot-owo-bot/main
-```
-
-Start Your Selfbot
-
-```bash
- Auto.exe
-```
-    
-## FAQ
-
-#### How Much Money It Can Earn In One Day?
-
-Around 1.500.000 Cowoncys With Mythical+ Gems
-
-#### Can This Selfbot Run Efficiency On New Accounts?
-
-Nope, This Selfbot Can't Run Efficiency On New Accounts. You Need Atleast A Battle Team And Some Gems First Because This Selfbot Can't Build A Perfect Account From Zero.
-
-#### Can I Get Banned From OwO?
-
-Yes, Only If You Don't Solve The Captcha From OwO. This Selfbot Will Automatically If Captcha Is Asked. But You Still Need To Solve It
-
-#### Can I Run It With My Android Phone?
-
-Yes, Termux Apps Can Run Python Codes And Others Programming Language Like Git Or Javascript. You Can Use It To Install The Selfbot With The Given Tutorial. More Information: https://termux.com/
-
-Have More Questions? Feel Free To Open Issues Or Contact Me On Discord: Saki Saki#0348 
-## License
-
-[GNU GPLv3](https://choosealicense.com/licenses/gpl-3.0/)
-
-
-## Screenshots
-
-![Preview](https://cdn.discordapp.com/attachments/963047907030892558/977820177171382312/Screenshot_20220522-132751_Termux.jpg)
-![Preview 2](https://cdn.discordapp.com/attachments/915258272179707964/977823708754366474/Screenshot_20220522-134105_Termux.jpg)
-
-
-## Contributing
-
-Contributions Are Always Welcome!
-
-To Get Started, Create An Issue And I Will Reply As Soon As I Can!
-
-Thanks.
+UwU-Stydis là fork của [discord-selfbot-owo-bot của ahihiyou20](https://github.com/ahihiyou20/discord-selfbot-owo-bot). Mã trong repo phát hành theo [GNU GPLv3](LICENSE).

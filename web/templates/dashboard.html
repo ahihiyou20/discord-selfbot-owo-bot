@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Stydis {{ 'Dashboard Preview' if config.STYDIS_PREVIEW else 'Control Center' }}</title>
+  <!-- Theme before the stylesheet: sets data-theme from the saved choice (or the OS setting) so the first paint has no flash -->
+  <script>
+    (function () {
+      var theme = null;
+      try { theme = window.localStorage.getItem("stydis-theme"); } catch (e) { theme = null; }
+      if (theme !== "light" && theme !== "dark") {
+        theme = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+      }
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body{% if config.STYDIS_PREVIEW %} data-preview{% endif %}>
+  <!-- ================= TOP BAR (sticky, one row) ================= -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <a href="/" class="brand" aria-label="Stydis Home">STYDIS</a>
+        <span class="version-pill" id="app-version">{{ 'Preview' if config.STYDIS_PREVIEW else 'v1.4.1' }}</span>
+        <div id="badge" class="badge" data-state="starting" role="status" aria-live="polite">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="badge-text">Starting</span>
+        </div>
+        <div id="conn" class="conn" data-state="connecting" title="SSE Log Stream Status">
+          <span class="conn-dot" aria-hidden="true"></span>
+          <span class="conn-label">connecting…</span>
+        </div>
+      </div>
+
+      <nav class="workspace-switcher" role="tablist" aria-label="Workspace Views">
+        <button type="button" class="tab-btn active" id="tab-btn-overview" role="tab" aria-selected="true" aria-controls="view-overview" data-tab="overview">
+          <span class="tab-icon" aria-hidden="true">📊</span>
+          <span class="tab-label">Overview &amp; Console</span>
+        </button>
+        <button type="button" class="tab-btn" id="tab-btn-settings" role="tab" aria-selected="false" aria-controls="view-settings" data-tab="settings">
+          <span class="tab-icon" aria-hidden="true">⚙️</span>
+          <span class="tab-label">Settings</span>
+          <span class="tab-count" id="settings-count">42</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <div class="header-uptimes">
+          <span class="sub-label">Uptime</span>
+          <strong id="uptime">—</strong>
+          <span class="sub-label">Active</span>
+          <strong id="active-uptime">—</strong>
+        </div>
+        <div class="refresh-wrap">
+          <span class="updated">Updated <span id="last-updated">—</span></span>
+          <button type="button" id="btn-refresh" class="refresh" title="Refresh data" aria-label="Refresh data"><span class="ico-refresh" aria-hidden="true">&#8635;</span></button>
+        </div>
+        <button type="button" id="btn-theme" class="theme-toggle" title="Toggle theme" aria-label="Toggle theme">
+          <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= MAIN WORKSPACE ================= -->
+  <main class="main-workspace">
+    <!-- VIEW 1: OVERVIEW -->
+    <section id="view-overview" class="workspace-view active" role="tabpanel" aria-labelledby="tab-btn-overview">
+
+      <!-- Status hero strip: state, the live countdown for the current state, and the alert pill -->
+      <section class="hero fx-in" id="hero" data-state="starting" style="--i:0" aria-label="Status">
+        <div class="hero-state">
+          <span class="hero-dot" aria-hidden="true"></span>
+          <div class="hero-state-text">
+            <span class="hero-kicker">Status</span>
+            <strong class="hero-state-label" id="hero-state">Starting</strong>
+          </div>
+        </div>
+
+        <div class="hero-timers" id="hero-timers">
+          <div id="sleep-countdown-wrap" class="sleep-countdown-box" hidden>
+            <span class="badge sleep-tag" id="sleep-type-tag">Sleeping</span>
+            <span class="sleep-countdown-timer" id="sleep-countdown-timer">—</span>
+            <div class="progress-track">
+              <div class="progress-fill" id="sleep-progress-fill"></div>
+            </div>
+            <span class="sleep-box-footer" id="sleep-box-footer">Until —</span>
+          </div>
+          <div class="hero-autostop">
+            <span class="hero-kicker">AutoStop</span>
+            <strong id="hero-autostop">off</strong>
+          </div>
+        </div>
+
+        <aside id="alert-banner" class="alert-banner" data-kind="captcha" hidden aria-live="assertive">
+          <span class="alert-icon" id="alert-icon" aria-hidden="true">⚠️</span>
+          <div class="alert-body">
+            <h4 class="alert-title" id="alert-title">Notice</h4>
+            <p class="alert-msg" id="alert-message"></p>
+          </div>
+          <span class="alert-meta" id="alert-meta"></span>
+        </aside>
+      </section>
+
+      <div class="overview-grid">
+        <!-- Left column: the account panel (no inner scroll) -->
+        <div class="col-account">
+          <section class="kpi-grid" aria-label="Key Performance Indicators">
+            <article class="card kpi-card fx-in" id="card-hunts" style="--i:1">
+              <div class="card-head"><span class="ico" aria-hidden="true">🎯</span><span class="card-title">Hunts</span></div>
+              <div class="card-value" id="stat-hunts">0</div>
+              <div class="card-rate" id="rate-hunts">—</div>
+            </article>
+
+            <article class="card kpi-card fx-in" id="card-battles" style="--i:2">
+              <div class="card-head"><span class="ico" aria-hidden="true">⚔️</span><span class="card-title">Battles</span></div>
+              <div class="card-value" id="stat-battles">0</div>
+              <div class="card-rate" id="rate-battles">—</div>
+            </article>
+
+            <article class="card kpi-card fx-in" id="card-prays" style="--i:3">
+              <div class="card-head"><span class="ico" aria-hidden="true">🙏</span><span class="card-title">Prays</span></div>
+              <div class="card-value" id="stat-prays">0</div>
+              <div class="card-rate" id="rate-prays">—</div>
+            </article>
+
+            <article class="card kpi-card fx-in" id="card-cowoncy" style="--i:4">
+              <div class="card-head"><span class="ico" aria-hidden="true">💰</span><span class="card-title">Cowoncy</span></div>
+              <div class="card-value" id="stat-cowoncy">—</div>
+              <div class="card-sub" id="stat-cowoncy-delta"></div>
+              <div class="card-rate" id="rate-cowoncy">—</div>
+              <div class="card-sub card-sub-muted" id="stat-cowoncy-start"></div>
+            </article>
+
+            <article class="card kpi-card fx-in" id="card-gems" style="--i:5">
+              <div class="card-head"><span class="ico" aria-hidden="true">💎</span><span class="card-title">Gems</span></div>
+              <div class="card-value"><span id="stat-gems-used">0</span> <span class="unit">used</span></div>
+              <div class="card-sub card-sub-muted">inv <span id="stat-gems-inv">0</span></div>
+            </article>
+
+            <article class="card kpi-card fx-in" id="card-boss" style="--i:6">
+              <div class="card-head"><span class="ico" aria-hidden="true">👹</span><span class="card-title">Guild Boss</span></div>
+              <div class="card-value" id="stat-boss">0 <span class="unit">joined</span></div>
+            </article>
+
+            <article class="card kpi-card fx-in" id="card-issues" style="--i:7">
+              <div class="card-head"><span class="ico" aria-hidden="true">🛡️</span><span class="card-title">System Health</span></div>
+              <div class="issue-pills" id="stat-issues">
+                <span class="issue-pill pill-warn" title="Warnings">
+                  <span class="pill-dot"></span>
+                  <strong id="stat-warn">0</strong> <span class="unit">warn</span>
+                </span>
+                <span class="issue-pill pill-err" title="Errors">
+                  <span class="pill-dot"></span>
+                  <strong id="stat-err">0</strong> <span class="unit">err</span>
+                </span>
+                <span class="issue-pill pill-timeout" title="Reply Timeouts">
+                  <span class="pill-dot"></span>
+                  <strong id="stat-timeouts">0</strong> <span class="unit">timeout</span>
+                </span>
+              </div>
+              <div class="card-sub flash" id="stat-low-cowoncy" hidden></div>
+            </article>
+          </section>
+
+          <article class="card time-card fx-in" id="card-time" style="--i:8">
+            <h3 class="panel-title">
+              <span class="panel-icon" aria-hidden="true">⏱️</span> Time &amp; Scheduler
+            </h3>
+            <div class="time-metrics">
+              <div class="time-metric-row">
+                <span class="metric-label">Uptime</span>
+                <strong class="metric-val" id="time-uptime">—</strong>
+              </div>
+              <div class="time-metric-row">
+                <span class="metric-label">Active Time</span>
+                <strong class="metric-val text-ok" id="time-active">—</strong>
+              </div>
+              <div class="time-metric-row">
+                <span class="metric-label">Idle Time</span>
+                <span class="metric-val-group">
+                  <strong class="metric-val" id="time-idle">—</strong>
+                  <span id="time-idle-pct" class="pct">—</span>
+                </span>
+              </div>
+            </div>
+            <div class="ratio-bar-container" title="Active vs. Idle Ratio">
+              <div class="ratio-bar-track">
+                <div class="ratio-bar-active" id="ratio-bar-active" style="width: 50%;"></div>
+                <div class="ratio-bar-idle" id="ratio-bar-idle" style="width: 50%;"></div>
+              </div>
+              <div class="ratio-bar-legend">
+                <span class="legend-item"><span class="legend-swatch bg-ok" aria-hidden="true"></span> Active</span>
+                <span class="legend-item"><span class="legend-swatch bg-idle" aria-hidden="true"></span> Idle</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="card details-card fx-in" id="card-session" style="--i:8">
+            <h3 class="panel-title">
+              <span class="panel-icon" aria-hidden="true">🛰️</span> Session &amp; Environment
+            </h3>
+            <dl class="kv-grid">
+              <div class="kv"><dt>State</dt><dd id="i-now" class="text-state">—</dd></div>
+              <div class="kv"><dt>Prefix</dt><dd><code id="i-prefix" class="code-pill">—</code></dd></div>
+              <div class="kv"><dt>Sleep</dt><dd id="i-sleep">—</dd></div>
+              <div class="kv"><dt>Deep sleep</dt><dd id="i-deep">—</dd></div>
+              <div class="kv"><dt>AutoStop</dt><dd id="i-autostop">—</dd></div>
+              <div class="kv"><dt>Captcha</dt><dd id="i-captcha">—</dd></div>
+              <div class="kv"><dt>Channel</dt>
+                <dd class="copyable-cell">
+                  <span id="i-channel">—</span>
+                  <button type="button" id="btn-copy-channel" class="btn-copy" title="Copy Channel ID" aria-label="Copy Channel ID">📋</button>
+                </dd>
+              </div>
+              <div class="kv"><dt>Account</dt><dd id="i-account" class="text-mono-subtle">—</dd></div>
+              <div class="kv"><dt>Started</dt><dd id="i-started">—</dd></div>
+              <div class="kv"><dt>Version</dt><dd id="i-version">—</dd></div>
+              <div class="kv kv-wide kv-gems"><dt>Gems</dt>
+                <dd>
+                  <span id="i-gems">—</span>
+                  <div id="gems-badges" class="gem-chips-list"></div>
+                </dd>
+              </div>
+              <div class="kv kv-wide"><dt>Dashboard</dt>
+                <dd class="copyable-cell">
+                  <span id="i-dashboard" class="url-text">—</span>
+                  <button type="button" id="btn-copy-url" class="btn-copy" title="Copy Dashboard URL" aria-label="Copy Dashboard URL">📋</button>
+                </dd>
+              </div>
+              <div class="kv kv-wide"><dt>Log file</dt><dd id="f-log" class="text-mono-subtle">—</dd></div>
+            </dl>
+            <div id="info-chips" class="info-chips" hidden></div>
+          </article>
+        </div>
+
+        <!-- Right column: the live terminal fills the column height -->
+        <section class="card logpanel fx-in" aria-label="Interactive Live Terminal" style="--i:8">
+          <div class="terminal-toolbar">
+            <div class="toolbar-left">
+              <div class="term-title-wrap">
+                <span class="term-prompt">❯_</span>
+                <h3 class="term-title">Live Terminal</h3>
+              </div>
+              <div class="filter-chips" id="log-filter-chips" role="group" aria-label="Log Level Filter">
+                <button type="button" class="chip active" data-level="ALL">ALL</button>
+                <button type="button" class="chip chip-info" data-level="INFO">INFO</button>
+                <button type="button" class="chip chip-warn" data-level="WARNING">WARN</button>
+                <button type="button" class="chip chip-err" data-level="ERROR">ERR</button>
+                <button type="button" class="chip chip-debug" data-level="DEBUG">DEBUG</button>
+              </div>
+            </div>
+
+            <div class="toolbar-center">
+              <div class="terminal-search-wrap">
+                <span class="search-ico" aria-hidden="true">🔍</span>
+                <input type="search" id="log-search" class="terminal-search-input" placeholder="Filter console logs (e.g. gems, hunt, boss)..." autocomplete="off" spellcheck="false">
+                <button type="button" id="btn-clear-log-search" class="btn-clear-search" hidden title="Clear search">&times;</button>
+              </div>
+            </div>
+
+            <div class="toolbar-right">
+              <span id="log-counter" class="log-counter">0 lines</span>
+              <button type="button" id="btn-scroll" class="btn btn-sm" aria-pressed="true">Auto-scroll: on</button>
+              <button type="button" id="btn-more" class="btn btn-sm more" hidden>Load more</button>
+              <button type="button" id="btn-download-log" class="btn btn-sm btn-export" title="Export displayed logs as text">⬇ Export .log</button>
+            </div>
+          </div>
+
+          <div class="log" id="log" role="log" aria-live="off" tabindex="0">
+            <div id="log-rows"></div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- VIEW 2: SETTINGS EDITOR -->
+    <section id="view-settings" class="workspace-view" role="tabpanel" aria-labelledby="tab-btn-settings" hidden>
+      {% if config.STYDIS_PREVIEW %}
+      <p class="muted">Demo settings are kept until you close the preview. The simulated activity runs independently.</p>
+      {% endif %}
+      <div class="settings-control-bar">
+        <div class="cat-pill-nav" id="category-nav" role="tablist" aria-label="Setting Categories">
+          <button type="button" class="cat-pill active" data-category="all">
+            All <span class="cat-badge" id="cat-count-all">42</span>
+          </button>
+          <button type="button" class="cat-pill" data-category="general">General</button>
+          <button type="button" class="cat-pill" data-category="sleep">Sleep</button>
+          <button type="button" class="cat-pill" data-category="gems">Gems &amp; Weapons</button>
+          <button type="button" class="cat-pill" data-category="automation">Automation &amp; Boss</button>
+          <button type="button" class="cat-pill" data-category="webhooks">Webhooks &amp; Logs</button>
+        </div>
+
+        <div class="setting-search-wrap">
+          <span class="search-ico" aria-hidden="true">🔍</span>
+          <input type="search" id="setting-search" class="setting-search-input" placeholder="Search 42 settings (e.g. interval, tier, boss, webhook)..." autocomplete="off" spellcheck="false">
+          <button type="button" id="btn-clear-setting-search" class="btn-clear-search" hidden title="Clear search">&times;</button>
+        </div>
+      </div>
+
+      <div id="settingsForm" class="settings-form-container" aria-live="polite">
+        <div class="skeleton-wrap">
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+          <div class="skeleton-card"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= FLOATING SAVE BAR ================= -->
+  <aside id="savebar" class="savebar" role="region" aria-label="Save changes" hidden>
+    <div class="savebar-inner">
+      <div class="savebar-status">
+        <span class="dirty-indicator" aria-hidden="true"></span>
+        <span id="dirtyCount" class="dirty-text">No changes</span>
+      </div>
+      <div class="savebar-actions">
+        <button type="button" id="btnDiscard" class="btn btn-secondary">Discard Changes</button>
+        <button type="button" id="btnSave" class="btn btn-primary" disabled>Save Changes</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Dashboard password prompt (p17): shown only when a change is refused with 401 -->
+  <aside id="pwPrompt" class="pw-prompt" role="dialog" aria-labelledby="pwTitle" hidden>
+    <form id="pwForm" autocomplete="off">
+      <h4 class="pw-prompt-title" id="pwTitle">Password required</h4>
+      <p class="pw-prompt-msg">Changing settings needs the dashboard password (dashboard.password in settings.json).</p>
+      <p class="pw-prompt-error" id="pwError" hidden>Wrong password. Try again.</p>
+      <input type="password" id="pwInput" class="field" autocomplete="current-password" aria-label="Dashboard password" required>
+      <div class="pw-prompt-actions">
+        <button type="button" id="pwCancel" class="btn btn-secondary">Cancel</button>
+        <button type="submit" id="pwSubmit" class="btn btn-primary">Save with password</button>
+      </div>
+    </form>
+  </aside>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <span>Stydis {{ 'Dashboard Preview' if config.STYDIS_PREVIEW else 'Control Center' }}</span>
+      <span class="footer-sep">·</span>
+      {% if config.STYDIS_PREVIEW %}
+      <span>Simulated data</span>
+      {% else %}
+      <span>discum <strong id="f-discum">1.4.1-stydis</strong></span>
+      {% endif %}
+      <span class="footer-sep">·</span>
+      <span>single account</span>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="/static/app.js"></script>
+  <script src="/static/settings.js"></script>
+</body>
+</html>

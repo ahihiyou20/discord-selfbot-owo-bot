@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Stydis Settings</title>
+  <script>
+    (function () {
+      var theme = null;
+      try { theme = window.localStorage.getItem("stydis-theme"); } catch (e) { theme = null; }
+      if (theme !== "light" && theme !== "dark") {
+        theme = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+      }
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/style.css">
+  <meta http-equiv="refresh" content="0; url=/?tab=settings">
+  <script>
+    location.replace("/?tab=settings");
+  </script>
+</head>
+<body class="redirect-body">
+  <p>Loading Stydis Control Center Settings...</p>
+  <p><a class="redirect-link" href="/?tab=settings">Click here if not redirected automatically</a></p>
+</body>
+</html>
